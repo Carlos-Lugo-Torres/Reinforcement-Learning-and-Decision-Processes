@@ -1,0 +1,5 @@
+The MDP:
+
+State: (hour, x, y).
+Actions: north, south, east, west, fish. All 5 are always allowed: a move into the edge wastes the hour, and fishing outside a spot catches 0.
+Reward: kg caught that hour (0 when sailing), minus 5 × the distance to the harbor at the last hour.
