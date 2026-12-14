@@ -1,0 +1,151 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\title{MALIS Project 2: Fishing Trip Report}
+\author{Team 19}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Task 1}
+This project extends the fishing problem from a single-step choice into a sequential decision-making task.
+
+\section*{Task 2}
+These were our first plays to maximize the fish caught:
+
+First, we tested each spot individually for 5 days, returning to the harbor early to avoid towing. Compared to the $47.8\text{ kg}$ optimal average, our best day reached $47.3\text{ kg}$, while typical good days fell between $34$ and $36\text{ kg}$.
+
+Next, we relaxed the no-towing rule and focused on the two highest-yielding locations (based on our previous tries), spot 2 and spot 4, running 5 more days each to find their peak hours. Fishing early at spot 2 and moving to spot 4 after 11:00 AM produced better results, which surprised us since we initially assumed minimizing towing would be the most effective strategy.
+
+Before each action, we relied on the boat's position (travel time to spots or the harbor) and the time of day (remaining hours and peak windows), weighing extra catch against the towing penalty.
+
+\section*{Task 3}
+The fishing game can be modeled as an undiscounted, finite, episodic MDP, where each day is one episode that lasts 12 discrete steps ($t = 0, 1, \dots, 11$, from 6:00 to 17:00), starting at the harbor and ending at nightfall ($t = 12$, 18:00):
+
+\begin{itemize}
+    \item \textbf{State:} A tuple $s = (t, x, y)$ where $t \in \{0, 1, \dots, 11\}$ is the current hour and $(x, y) \in \{0, 1, \dots, 4\}^2$ is the boat's position on the $5 \times 5$ grid. After the action when $t = 11$, the boat enters a terminal state at $t = 12$.
+    \item \textbf{Actions:} The same 5 actions are available in every non-terminal state, corresponding to sailing north, south, east, west, or fishing.
+    \item \textbf{Reward:} The kilograms of fish gained. A towing penalty of $5\text{ kg}$ per cell of Manhattan distance from the harbor is subtracted from the reward at nightfall.
+\end{itemize}
+
+The boat can be in 300 decision states:
+\[
+12\text{ hours} \times 5\text{ columns} \times 5\text{ rows} = 300\text{ states}.
+\]
+Every cell in the calm bay is navigable (there are no rocks), so all 25 positions are possible at each of the 12 hours (plus the terminal state once night falls at 18:00).
+
+\paragraph{What if a boat that is not back at the harbor at nightfall loses all the fish caught during the day?}
+The Markov property requires that the next state and reward depend only on the current state and action, not on earlier history. Since two boats in the same $(t, x, y)$ state can face completely different penalties depending on their past catches, the final reward depends on history missing from the state, violating the Markov property. To restore it, we must add the total fish caught so far ($c$) to the state, making it $s = (t, x, y, c)$.
+
+\section*{Task 4}
+In Section 3.6 of Sutton \& Barto (Equation 3.19), the general Bellman optimality equation for the optimal state-value function $v_*$ is:
+\[
+v_*(s) = \max_{a \in \mathcal{A}(s)} \sum_{s', r} p(s', r \mid s, a)\big[ r + \gamma v_*(s') \big].
+\]
+
+Let $v_*(t, x, y)$ denote the best expected net catch from hour $t \in \{0, \dots, 11\}$ at cell $(x, y)$ until nightfall. In the fishing game, this general equation simplifies for three reasons: the task is undiscounted ($\gamma = 1$), each of the five actions $a \in \{0, 1, 2, 3, 4\}$ (north, south, east, west, fish) moves the boat deterministically to a unique next cell $(x', y')$ at hour $t + 1$, and only the catch is random. Taking the expectation over the random catch replaces the random reward with the average immediate catch $\bar{r}(t, x, y, a)$ (which is $0$ when sailing or fishing off a spot, and the spot's hourly mean catch when fishing on a spot).
+
+For any hour $t \in \{0, 1, \dots, 10\}$ (6:00 to 16:00), Equation (3.19) reduces to:
+\[
+v_*(t, x, y) = \max_{a \in \{0, 1, 2, 3, 4\}} \Big[ \bar{r}(t, x, y, a) + v_*(t+1, x', y') \Big].
+\]
+Thus, the best expected catch from a state depends on the best expected catches one hour later by taking the maximum, over all five actions, of the average catch during the current hour plus the best expected catch from the resulting cell one hour later, $(t+1, x', y')$.
+
+\subsection*{Best Expected Catch at 17:00 ($t = 11$)}
+At 17:00 ($t = 11$), any action transitions into the terminal nightfall state at $t = 12$, which has value $v_*(12, x', y') = 0$ because no further actions or catches can occur. Only the final hour's average catch and the nightfall towing penalty---$5\text{ kg}$ per cell of Manhattan distance from the boat's final cell $(x', y')$ to the harbor $(x_H, y_H)$---remain:
+\[
+v_*(11, x, y) = \max_{a \in \{0, 1, 2, 3, 4\}} \Big[ \bar{r}(11, x, y, a) - 5\big(|x' - x_H| + |y' - y_H|\big) \Big].
+\]
+For our bay, the harbor is located at $(x_H, y_H) = (0, 3)$. At this final hour, the boat effectively compares fishing where it is against moving one cell closer to the harbor, which saves $5\text{ kg}$ in towing fees.
+
+\subsection*{Why a Single Backward Pass Is Enough}
+In general Value Iteration (Sutton \& Barto, Section 4.4), state values are updated over repeated sweeps until the changes become negligible. Multiple sweeps are necessary in general MDPs because states can transition back to themselves or to other states whose values are still temporary approximations, forming cycles of mutual dependence.
+
+In the fishing game, the hour $t$ is part of the state and strictly increases by $1$ on every action ($t \to t+1$). Because time never moves backward, there are no cycles (the state transitions form a directed acyclic graph): the value of any state at hour $t$ depends only on states at hour $t+1$. Computing the values in backward order from $t = 11$ down to $t = 0$ therefore solves the system in a single pass:
+\begin{itemize}
+    \item At $t = 11$, every action leads directly to the terminal state (whose exact value is $0$), so $v_*(11, x, y)$ is exact after one update.
+    \item At $t = 10$, every update relies solely on the already-exact values of hour $11$, making $v_*(10, x, y)$ exact on the first calculation.
+    \item Continuing one hour earlier at each step down to $t = 0$, every state is updated once using final successor values, so a single backward pass computes $v_*$ exactly and any subsequent sweep would leave all values unchanged.
+\end{itemize}
+
+\section*{Task 5}
+To understand the dynamics of our bay (Team 19) before computing an optimal strategy, we extracted the environment's underlying expected catch rates directly from the simulator's deterministic model---without random noise or trial runs---and plotted the mean hourly yield of each of the five fishing spots from 6:00 to 17:00.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{avgcatch.png}
+    \caption{Mean hourly catch profiles of the five fishing spots}
+    \label{fig:placeholder}
+\end{figure}
+
+
+The resulting curves show that every spot follows a distinct bell-shaped productivity window peaking at a different time of day:
+\begin{itemize}
+    \item \textbf{Spot 3} at $(2, 1)$ peaks earliest at 7:00 ($9.8\text{ kg}$), before the boat can reach it from the harbor at $(0, 3)$ in time to exploit its maximum.
+    \item \textbf{Spot 2} at $(2, 2)$ reaches a strong mid-morning peak at 9:00 ($11.8\text{ kg}$).
+    \item \textbf{Spot 4} at $(0, 1)$ peaks around midday at 11:00, but with a lower maximum yield ($7.7\text{ kg}$).
+    \item \textbf{Spot 0} at $(4, 3)$ and \textbf{Spot 1} at $(1, 1)$ dominate the afternoon, peaking at 15:00 ($12.2\text{ kg}$) and 16:00 ($12.3\text{ kg}$), respectively.
+\end{itemize}
+
+\section*{Task 6}
+Using the known transition dynamics and expected hourly catches, we solved the undiscounted Bellman optimality equations via a single backward dynamic programming pass from 17:00 back to 6:00. On our bay, the optimal policy achieves an expected daily net catch of $47.8\text{ kg}$, compared to $-10.9\text{ kg}$ per day for a purely random policy averaged over 1,000 simulated days.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{optimalroute.png}
+    \caption{Optimal route}
+    \label{fig:placeholder}
+\end{figure}
+
+The optimal schedule synchronizes the boat's travel time with the two highest-yielding reachable peaks:
+\begin{itemize}
+    \item \textbf{6:00--9:00 (hours 0--2):} The boat departs the harbor at $(0, 3)$ and sails directly to Spot 2 at $(2, 2)$ in three steps: north to $(0, 2)$, east to $(1, 2)$, and east to $(2, 2)$.
+    \item \textbf{9:00--12:00 (hours 3--5):} It fishes for three consecutive hours at Spot 2, capturing its morning peak for an average of $11.8 + 9.3 + 4.8 = 25.9\text{ kg}$.
+    \item \textbf{12:00--14:00 (hours 6--7):} As Spot 2's productivity declines, the boat relocates two cells to Spot 1 at $(1, 1)$ via $(2, 1)$.
+    \item \textbf{14:00--18:00 (hours 8--11):} It fishes for four consecutive hours at Spot 1 through its afternoon peak, adding $5.0 + 9.8 + 12.3 + 9.8 = 36.9\text{ kg}$ on average and bringing the gross expected catch to $62.8\text{ kg}$.
+\end{itemize}
+
+\subsection*{Why the Boat Does Not Return to the Harbor}
+Rather than sailing back before nightfall, the optimal plan remains at Spot 1 until 18:00 and incurs a $15.0\text{ kg}$ towing penalty (3 cells of Manhattan distance from $(1, 1)$ to $(0, 3)$ at $5\text{ kg/cell}$), yielding a net expected catch of $62.8 - 15.0 = \mathbf{47.8\text{ kg}}$. Returning home is suboptimal because each hour spent sailing toward the harbor saves only $5\text{ kg}$ in towing fees, whereas every late-afternoon hour at Spot 1 generates substantially more than $5\text{ kg}$. Even moving a single cell closer at 17:00 would forfeit $9.8\text{ kg}$ of expected catch to save $5\text{ kg}$ (a net loss of $4.8\text{ kg}$), and returning all the way to the harbor would sacrifice the final three hours of fishing ($9.8 + 12.3 + 9.8 = 31.9\text{ kg}$) merely to avoid a $15.0\text{ kg}$ penalty.
+
+\subsection*{Changing Towing Cost}
+To analyze how the nightfall penalty shapes the optimal fishing strategy, we recomputed the optimal undiscounted policy on our bay across eight towing cost values ranging from $0$ to $20\text{ kg}$ per cell of Manhattan distance from the harbor, while keeping all spot locations and hourly catch profiles unchanged.
+
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{@{}lcccc@{}}
+        \toprule
+        Towing Cost & Optimal Expected & Final Position & Distance from & Total Towing \\
+        (kg/cell) & Net Catch (kg) & at 18:00 & Harbor (cells) & Fee (kg) \\
+        \midrule
+        0 & 62.8 & $(1, 1)$ & 3 & 0.0 \\
+        5 (baseline) & 47.8 & $(1, 1)$ & 3 & 15.0 \\
+        9 & 35.8 & $(1, 1)$ & 3 & 27.0 \\
+        10 & 33.0 & $(1, 2)$ & 2 & 20.0 \\
+        11 & 31.0 & $(1, 2)$ & 2 & 22.0 \\
+        12 & 30.9 & $(0, 3)$ (harbor) & 0 & 0.0 \\
+        15 & 30.9 & $(0, 3)$ (harbor) & 0 & 0.0 \\
+        20 & 30.9 & $(0, 3)$ (harbor) & 0 & 0.0 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Sensitivity of the optimal daily net catch and final position to the towing cost.}
+\end{table}
+
+Rather than shifting gradually with every increase in the towing fee, the optimal route exhibits three distinct regimes determined by the trade-off between the marginal catch of late-afternoon fishing hours and the per-cell towing cost $c$:
+\begin{itemize}
+    \item \textbf{Low towing cost ($0 \le c \le 9\text{ kg/cell}$): No change in the route.} Because the final fishing hour at Spot 1 (17:00) yields $9.8\text{ kg}$ on average, staying to fish outperforms moving one cell closer to the harbor whenever $c < 9.8\text{ kg/cell}$.
+    \item \textbf{Intermediate towing cost ($c = 10$ and $11\text{ kg/cell}$): Partial return before nightfall.} Once $c$ surpasses the $9.8\text{ kg}$ average catch of Spot 1 at 17:00, fishing during the last hour becomes unprofitable. Returning further toward the harbor is still suboptimal here because giving up the 16:00 peak at Spot 1 would forfeit $12.3\text{ kg}$ to save only $10$ or $11\text{ kg}$ in towing.
+    \item \textbf{High towing cost ($c \ge 12\text{ kg/cell}$): Full return to the harbor.} At $c = 12\text{ kg/cell}$, the optimal plan switches directly to returning all the way to the harbor $(0, 3)$ before nightfall, skipping any 1-cell-away ending. This jump occurs because moving the remaining 2 cells home from $(1, 1)$ requires forfeiting both the 16:00 peak ($12.3\text{ kg}$) and the 15:00 hour ($9.8\text{ kg}$) at Spot 1---a combined loss of $22.1\text{ kg}$, or an average of $11.05\text{ kg}$ per cell saved. As soon as $c > 11.05\text{ kg/cell}$, paying for 2 cells of towing ($2c > 22.1\text{ kg}$) is more expensive than leaving early to avoid the penalty altogether.
+\end{itemize}
+
+\end{document}
