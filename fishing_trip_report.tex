@@ -122,4 +122,79 @@ Recomputing the optimal plan for towing costs $c \in [0, 20]\text{ kg/cell}$ rev
     \item \textbf{High ($c \ge 12\text{ kg/cell}$):} The plan jumps directly to a full return to $(0, 3)$ for a constant $30.9\text{ kg}$ (zero towing). Saving the remaining 2 cells forfeits the 15:00 and 16:00 hours ($9.8 + 12.3 = 22.1\text{ kg}$, or $11.05\text{ kg/cell}$), so full return becomes optimal once $c > 11.05\text{ kg/cell}$ and unaffected by further increases.
 \end{itemize}
 
+\section*{\textbf{Task 8}}
+Our Q-learning agent keeps a table $Q(t, x, y, a)$ with $12 \times 25 \times 5$ entries and chooses its actions $\varepsilon$-greedily, breaking ties at random. We trained it for 10,000 days with $\alpha = 0.1$, $\varepsilon = 0.1$ and $\gamma = 1$, and compared two initial values: $Q_0 = 0$ and an optimistic $Q_0 = 50\text{ kg}$, which is more than any real day can give.
+
+With $Q_0 = 50$ the learned route (seed 0) is almost the best plan: spot 2 in the morning, then spot 1 until night, towed back from 3 cells. The only difference is that the agent leaves spot 2 one hour early, at 11:00, so it fishes spot 1 at 13:00 instead. That trades $4.8\text{ kg}$ for $2.0\text{ kg}$ and gives $45.0\text{ kg}$ instead of $47.8\text{ kg}$. The two options are close, and with a constant step size the Q values keep moving with the random catches (an hour at spot 2 easily varies by 3 or 4 kg), so this small gap is not always resolved. Over 5 seeds, 4 runs learn exactly the best plan and the average is $47.2\text{ kg}$.
+
+With $Q_0 = 0$ the agent does much worse (40.3 kg on average, from 24.9 to 46.6 kg). Untried actions keep a value of 0, so the first positive catches it finds look better than exploring. In seed 0 it waits three hours at the harbor and then only fishes spot 1; in other runs it settles for spot 4, the closest spot, instead of spot 2. This is the same lesson as in Project 1: optimistic initial values force the agent to try everything before trusting its estimates.
+
+The learning curves (Figure~\ref{fig:t8curve}) stay below the best plan even at the end, because 10\% of the hours are still random moves that waste time and often end the day away from the harbor. The optimistic agent also needs about 8,000 days before its catch takes off, since it first has to try out most states and actions.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=\linewidth]{t8_routes.png}
+    \caption{Best plan and routes learned by Q-learning with $Q_0 = 50$ and $Q_0 = 0$ (seed 0).}
+    \label{fig:t8routes}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.7\linewidth]{t8_curve.png}
+    \caption{Learning curves, average of 5 runs, 200-day moving average.}
+    \label{fig:t8curve}
+\end{figure}
+
+\section*{\textbf{Task 9}}
+Every setting was run 5 times (seeds 0 to 4) with $\alpha = 0.1$. Unless said otherwise, $\varepsilon = 0.1$, $Q_0 = 50$ and 10,000 days. Table~\ref{tab:t9} gathers the results.
+
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{@{}llcc@{}}
+        \toprule
+        Factor & Setting & Learned route (kg) & Catch, last 1,000 days (kg) \\
+        \midrule
+        Days ($Q_0 = 0$) & 1,000 / 5,000 / 20,000 & 28.2 / 39.5 / 43.2 & -- \\
+        Days ($Q_0 = 50$) & 1,000 / 5,000 / 8,000 / 20,000 & 5.7 / 3.2 / 47.8 / 47.8 & -- \\
+        \midrule
+        Exploration ($Q_0 = 50$) & $\varepsilon = 0.01$ & 47.3 & 45.2 \\
+         & $\varepsilon = 0.1$ & 47.2 & 34.9 \\
+         & $\varepsilon = 0.3$ & 47.6 & 17.3 \\
+         & $\varepsilon = 0.3 / (1 + \text{day}/1000)$ & 47.8 & 42.7 \\
+        Exploration ($Q_0 = 0$) & $\varepsilon = 0.01 / 0.1 / 0.3$ & 24.0 / 40.3 / 45.6 & -- \\
+        \midrule
+        Initial value & $Q_0 = 0 / 25 / 50 / 100$ & 40.3 / 43.4 / 47.2 / 19.3 & -- \\
+         & $Q_0 = 100$, 30,000 days & 47.8 & -- \\
+        \midrule
+        Towing cost & 0 (best 62.8) & 60.0 & 48.0 \\
+         & 10 (best 33.0) & 27.1 & 18.4 \\
+         & 15 (best 30.9) & 30.5 & 18.3 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Expected catch of the learned greedy route (mean of 5 runs) and average catch while learning.}
+    \label{tab:t9}
+\end{table}
+
+\paragraph{Days of practice.} We evaluated the greedy route every 500 days (Figure~\ref{fig:t9days}). With $Q_0 = 0$ the agent improves fast, then gets stuck around 40 kg: it stopped visiting what looked bad early and never corrects it. With $Q_0 = 50$ the route is useless for about 7,000 days while the optimistic values wear down, then every run locks onto the best plan within 1,000 days. More days only help while the agent is still exploring something useful.
+
+\paragraph{Exploration.} With optimistic values, $\varepsilon$ barely changes the learned route, because optimism already does the exploring. It does change the catch while learning, since every random hour wastes time and can end the day far from home (45.2 kg with $\varepsilon = 0.01$, 17.3 kg with 0.3). Without optimism it is the opposite: $\varepsilon$ is the only source of exploration and 0.01 is far too little. A decreasing $\varepsilon$ gives the best of both.
+
+\paragraph{Initial values.} Low values settle early on nearby spots. $Q_0 = 50$, just above the best day (47.8 kg), works best. $Q_0 = 100$ is too optimistic: with $\alpha = 0.1$ it takes many visits to bring each value down, so after 10,000 days the agent is still chasing untried actions. It needs about 30,000 days.
+
+\paragraph{Changing the towing cost.} Without towing, every run fishes spot 4 in the morning instead of spot 2 (Figure~\ref{fig:t9tow}): the two options differ by only 1.2 kg, less than the noise in the Q values. With a cost of 10, one run finds the best plan, three go fully home (30.9 kg, close to 33.0), and one is still on a poor route after 10,000 days. With 15, every run is home at night, but some just fish spot 4 all day (30.4 kg): near the harbor is almost as good and much safer. A higher cost also makes exploring expensive, and the catch while learning drops from 48 to about 18 kg.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.7\linewidth]{t9_days.png}
+    \caption{Expected catch of the learned route as a function of the days of practice (mean of 5 runs).}
+    \label{fig:t9days}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=\linewidth]{t9_tow.png}
+    \caption{Most common learned route for towing costs of 0, 10 and 15 kg per cell.}
+    \label{fig:t9tow}
+\end{figure}
+
 \end{document}

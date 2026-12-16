@@ -174,18 +174,57 @@ class QLearningAgent(LearningAgent):
     Note: without discount (gamma = 1), Q(state, action) estimates the catch
     from that state until night, not the catch of a single hour.
 
-    Describe here what the agent keeps in memory, how it chooses, and what each
-    parameter means. Add the parameters you need (call super().__init__ first).
+    The agent keeps one table, self.q, with an estimate Q(hour, x, y, action)
+    of the catch it expects from taking that action in that state and then
+    playing its best until night. Every entry starts at q0.
+
+    While learning it is epsilon-greedy: with probability epsilon it picks a
+    random action, otherwise one of the actions with the highest Q (ties are
+    broken at random). greedy() always takes the best action, with no
+    exploration, and is the route we evaluate.
+
+    Parameters
+    ----------
+    alpha : step size of the update, how far Q moves towards the new target.
+    epsilon : probability of exploring with a random action.
+    q0 : initial value of every Q entry. A high q0 is optimistic and pushes
+        the agent to try every action at least a few times.
+    decay : if given, epsilon becomes epsilon / (1 + day / decay), so the
+        agent explores less and less as the days go by.
+    gamma, seed : see LearningAgent.
     """
 
+    def __init__(self, alpha=0.1, epsilon=0.1, q0=0.0, decay=None, gamma=1.0, seed=None):
+        super().__init__(gamma=gamma, seed=seed)
+        self.alpha = alpha
+        self.epsilon = epsilon
+        self.q0 = q0
+        self.decay = decay
+        self.q = np.full((HOURS, SIZE, SIZE, N_ACTIONS), float(q0))
+
+    def current_epsilon(self):
+        if self.decay is None:
+            return self.epsilon
+        return self.epsilon / (1 + self.day / self.decay)
+
     def choose(self, state):
-        raise NotImplementedError("Task 8")
+        if self.rng.random() < self.current_epsilon():
+            return int(self.rng.integers(N_ACTIONS))
+        values = self.q[state]
+        best = np.flatnonzero(values == values.max())
+        return int(self.rng.choice(best))
+
+    def target(self, reward, next_state, next_action, done):
+        if done:
+            return reward
+        return reward + self.gamma * self.q[next_state].max()
 
     def update(self, state, action, reward, next_state, next_action, done):
-        raise NotImplementedError("Task 8")
+        goal = self.target(reward, next_state, next_action, done)
+        self.q[state][action] += self.alpha * (goal - self.q[state][action])
 
     def greedy(self, state):
-        raise NotImplementedError("Task 8")
+        return int(np.argmax(self.q[state]))
 
 
 # Tasks 11 and 12 (optional): add your SARSA agent below, as a subclass of LearningAgent
