@@ -232,7 +232,7 @@ class QLearningAgent(LearningAgent):
 class SarsaAgent(QLearningAgent):
     """Task 11: SARSA.
 
-    Same table, parameters and epsilon-greedy choice as QLearningAgent. The only difference is the target of the update: SARSA uses the value of the action it will actually take next,instead of the best action. It learns the value of the policy it follows, exploration included.
+    Same table, parameters and epsilon-greedy choice as QLearningAgent. The only difference is the target of the update: SARSA uses the value of the action it will actually take next, instead of the best action. It learns the value of the policy it follows, exploration included.
     """
 
     def target(self, reward, next_state, next_action, done):
