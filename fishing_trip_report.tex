@@ -10,8 +10,8 @@
 \usepackage{hyperref}
 
 \title{MALIS Project 2: Fishing Trip Report}
-\author{Team 19}
-\date{}
+\author{Carlos Lugo Torres \and Axel Castro Lara \and Emilio Gonzalez Acosta}
+\date{EURECOM -- December 2026}
 
 \begin{document}
 
@@ -24,7 +24,7 @@ First, we tested each spot individually for 5 days, returning to the harbor earl
 
 Next, we relaxed the no-towing rule and focused on the two highest-yielding locations (based on our previous tries), spot 2 and spot 4, running 5 more days each to find their peak hours. Fishing early at spot 2 and moving to spot 4 after 11:00 AM produced better results, which surprised us since we initially assumed minimizing towing would be the most effective strategy.
 
-Before each action, we relied on the boat's position (travel time to spots or the harbor) and the time of day (remaining hours and peak windows), weighing extra catch against the towing penalty.
+Before each action, we relied on the boat's position and the time of day , weighing extra catch against the towing penalty.
 
 \section*{\textbf{Task 3}}
 The fishing game can be modeled as an undiscounted, finite, episodic MDP, where each day is one episode that lasts 12 discrete steps (from 6:00 to 17:00) plus the final state (at 18:00):
@@ -43,7 +43,7 @@ The boat can be in 300 decision states:
 The Markov property requires that the next state and reward depend only on the current state and action, not on earlier history. To restore the final reward, we must add the total fish caught so far ($c$) to the state, making it $s = (t, x, y, c)$.
 
 \section*{\textbf{Task 4}}
-In Section 3.6 of Sutton \& Barto (Equation 3.19), the general Bellman optimality equation for the optimal state-value function $v_*$ is:
+In Section 3.6 of Sutton \& Barto, the general Bellman optimality equation for the optimal state-value function $v_*$ is:
 \[
 v_*(s) = \max_{a \in \mathcal{A}(s)} \sum_{s', r} p(s', r \mid s, a)\big[ r + \gamma v_*(s') \big].
 \]
@@ -59,13 +59,12 @@ At 17:00 ($t = 11$), any action transitions into the terminal nightfall state at
 \[
 v_*(11, x, y) = \max_{a \in \{0, 1, 2, 3, 4\}} \Big[ \bar{r}(11, x, y, a) - 5\big(|x' - x_H| + |y' - y_H|\big) \Big].
 \]
-For our bay, the harbor is located at $(x_H, y_H) = (0, 3)$. At this final hour, the boat effectively compares fishing where it is against moving one cell closer to the harbor, which saves $5\text{ kg}$ in towing fees.
 
 \subsection*{\textbf{A Single Backward Pass Is Enough}}
 Unlike general Value Iteration (Sutton \& Barto, Section 4.4), which requires multiple sweeps because cyclic state transitions create mutual dependencies among temporary value estimates, the fishing game has an acyclic structure, the value of any state at hour $t$ depends solely on states at hour $t+1$. 
 
 \section*{\textbf{Task 5}}
-Using the simulator's deterministic model, we extracted each spot's mean hourly catch from 6:00 to 17:00 (Figure~\ref{fig:avgcatch}) and solved the undiscounted Bellman optimality equations backward. Every spot exhibits a distinct productivity peak: Spot 3 peaks too early (7:00, $9.8\text{ kg}$) to reach from the harbor at $(0, 3)$, Spot 4 has a modest midday peak (11:00, $7.7\text{ kg}$), while Spot 2 dominates the morning (9:00, $11.8\text{ kg}$) and Spots 0 and 1 dominate the afternoon (15:00, $12.2\text{ kg}$; 16:00, $12.3\text{ kg}$).
+We extracted each spot's mean hourly catch from 6:00 to 17:00 (Figure~\ref{fig:avgcatch}) and found every spot exhibits a distinct productivity peak: Spot 3 peaks too early (7:00, $9.8\text{ kg}$) to reach from the harbor at $(0, 3)$, Spot 4 has a modest midday peak (11:00, $7.7\text{ kg}$), while Spot 2 dominates the morning (9:00, $11.8\text{ kg}$) and Spots 0 and 1 dominate the afternoon (15:00, $12.2\text{ kg}$; 16:00, $12.3\text{ kg}$).
 
 \begin{figure}[h!]
     \centering
@@ -89,7 +88,7 @@ On our bay, the optimal plan achieves an expected net catch of \textbf{$47.8\tex
     \label{fig:optimalroute}
 \end{figure}
 
-\textbf{Why the boat does not head home:} Staying at Spot 1 until 18:00 incurs a $15.0\text{ kg}$ towing fee (3 cells from $(1, 1)$ to $(0, 3)$ at $5\text{ kg/cell}$), netting $62.8 - 15.0 = 47.8\text{ kg}$. Heading back is suboptimal because each sailing step saves only $5\text{ kg}$, whereas every late-afternoon hour at Spot 1 yields far more: even stepping one cell closer at 17:00 sacrifices $9.8\text{ kg}$ to save $5\text{ kg}$, and returning fully forfeits $31.9\text{ kg}$ ($9.8 + 12.3 + 9.8$) to avoid a $15.0\text{ kg}$ fee.
+\textbf{The boat does not head home:} Staying at Spot 1 until 18:00 incurs a $15.0\text{ kg}$ towing fee (3 cells from $(1, 1)$ to $(0, 3)$ at $5\text{ kg/cell}$), netting $62.8 - 15.0 = 47.8\text{ kg}$. Heading back is suboptimal because each sailing step saves only $5\text{ kg}$, whereas every late-afternoon hour at Spot 1 yields far more: even stepping one cell closer at 17:00 sacrifices $9.8\text{ kg}$ to save $5\text{ kg}$, and returning fully forfeits $31.9\text{ kg}$ ($9.8 + 12.3 + 9.8$) to avoid a $15.0\text{ kg}$ fee.
 
 \newpage
 \section*{\textbf{Task 6}}
@@ -122,21 +121,39 @@ Recomputing the optimal plan for towing costs $c \in [0, 20]\text{ kg/cell}$ rev
     \item \textbf{High ($c \ge 12\text{ kg/cell}$):} The plan jumps directly to a full return to $(0, 3)$ for a constant $30.9\text{ kg}$ (zero towing). Saving the remaining 2 cells forfeits the 15:00 and 16:00 hours ($9.8 + 12.3 = 22.1\text{ kg}$, or $11.05\text{ kg/cell}$), so full return becomes optimal once $c > 11.05\text{ kg/cell}$ and unaffected by further increases.
 \end{itemize}
 
+\section*{\textbf{Task 7}}
+Without access to the bay's model, the agent learns purely from experience by maintaining an action-value table $Q(s, a)$ one entry for each of the $12 \times 5 \times 5 \times 5 = 1{,}500$ state--action pairs $(t, x, y, a)$ estimating the expected total net catch from taking action $a$ at hour $t$ in cell $(x, y)$ until nightfall.
+
+After executing one hour at sea, the agent observes the resulting reward $R_{t+1}$ and next state $S_{t+1}$, and applies the undiscounted ($\gamma = 1$) Q-learning update rule:
+\[
+Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \Big[ R_{t+1} + \max_{a} Q(S_{t+1}, a) - Q(S_t, A_t) \Big].
+\]
+
+Only the single table entry $Q(S_t, A_t)$ corresponding to the exact hour, cell, and action the boat just took is modified.
+Without knowing true averages or transitions, the update relies solely on four pieces of information available right after that hour: the previous estimate $Q(S_t, A_t)$; the actual reward observed, $R_{t+1}$; the best estimated future catch from the next cell reached, $\max_a Q(S_{t+1}, a)$ (or 0 if $t = 12$); the step-size parameter $\alpha \in (0, 1]$, which controls how much weight is given to the new observation.
+
+While learning, the agent selects actions using an $\varepsilon$-greedy policy: with probability $1 - \varepsilon$ it \emph{exploits} by picking $\arg\max_a Q(S_t, a)$, and with probability $\varepsilon$ it \emph{explores} by choosing one of the five actions uniformly at random.
+
+The agent must sometimes pick an action that does not currently look best because of the exploration--exploitation trade-off:
+
+    Initially, most state--action pairs are unvisited. A purely greedy agent would lock onto the first mediocre route that yields positive catch and never explore far enough to discover better combinations. Also, since catches are random, a genuinely optimal spot can return an unlucky low catch on its first visit.
+
 \section*{\textbf{Task 8}}
-Our Q-learning agent keeps a table $Q(t, x, y, a)$ with $12 \times 25 \times 5$ entries and chooses its actions $\varepsilon$-greedily, breaking ties at random. We trained it for 10,000 days with $\alpha = 0.1$, $\varepsilon = 0.1$ and $\gamma = 1$, and compared two initial values: $Q_0 = 0$ and an optimistic $Q_0 = 50\text{ kg}$, which is more than any real day can give.
+We trained our Q-learning model for 10,000 days with $\alpha = 0.1$, $\varepsilon = 0.1$, and $\gamma = 1$, comparing two initial values: $Q_0 = 0$ and an optimistic $Q_0 = 50\text{ kg}$ (above any realistic daily net catch). We first evaluated a single run on seed 0, we then repeated training over 5 independent runs (seeds 0--4).
 
-With $Q_0 = 50$ the learned route (seed 0) is almost the best plan: spot 2 in the morning, then spot 1 until night, towed back from 3 cells. The only difference is that the agent leaves spot 2 one hour early, at 11:00, so it fishes spot 1 at 13:00 instead. That trades $4.8\text{ kg}$ for $2.0\text{ kg}$ and gives $45.0\text{ kg}$ instead of $47.8\text{ kg}$. The two options are close, and with a constant step size the Q values keep moving with the random catches (an hour at spot 2 easily varies by 3 or 4 kg), so this small gap is not always resolved. Over 5 seeds, 4 runs learn exactly the best plan and the average is $47.2\text{ kg}$.
+With $Q_0 = 50$, the single run on seed 0 learns a route worth $45.0\text{ kg}$ (versus $47.8\text{ kg}$ for the best plan): it fishes spot 2 in the morning and spot 1 until nightfall, paying the $15\text{ kg}$ towing fee, but leaves spot 2 one hour early at 11:00 to fish spot 1 at 13:00 instead. Across all 5 seeds (0--4), however, 4 runs learn the exact $47.8\text{ kg}$ best plan ($45.0, 47.8, 47.8, 47.8$, and $47.8\text{ kg}$), giving an average expected catch of $47.2\text{ kg}$.
 
-With $Q_0 = 0$ the agent does much worse (40.3 kg on average, from 24.9 to 46.6 kg). Untried actions keep a value of 0, so the first positive catches it finds look better than exploring. In seed 0 it waits three hours at the harbor and then only fishes spot 1; in other runs it settles for spot 4, the closest spot, instead of spot 2. This is the same lesson as in Project 1: optimistic initial values force the agent to try everything before trusting its estimates.
-
-The learning curves (Figure~\ref{fig:t8curve}) stay below the best plan even at the end, because 10\% of the hours are still random moves that waste time and often end the day away from the harbor. The optimistic agent also needs about 8,000 days before its catch takes off, since it first has to try out most states and actions.
+With $Q_0 = 0$, the agent performs much worse, the first positive catches it finds look better than exploring further. On seed 0, the learned route yields only $24.9\text{ kg}$: the boat waits three hours at the harbor (6:00--9:00) and then only fishes spot 1 for the afternoon. Across all 5 seeds (0--4), the agent averages $40.3\text{ kg}$ ($24.9, 46.6, 41.8, 46.6$, and $41.8\text{ kg}$), settling in other runs for closer spots such as spot 4 instead of spot 2. This is the same lesson as in Project 1: optimistic initial values force the agent to try everything before trusting its estimates.
 
 \begin{figure}[h!]
     \centering
-    \includegraphics[width=\linewidth]{t8_routes.png}
+    \includegraphics[width=0.8\linewidth]{t8_routes.png}
     \caption{Best plan and routes learned by Q-learning with $Q_0 = 50$ and $Q_0 = 0$ (seed 0).}
     \label{fig:t8routes}
 \end{figure}
+
+
+The learning curves in Figure~\ref{fig:t8curve} (averaged over the 5 seeds) stay below the $47.8\text{ kg}$ best plan even at day 10,000, because 10\% of the hours are still random exploratory moves that waste time and often increase towing costs.
 
 \begin{figure}[h!]
     \centering
@@ -145,17 +162,20 @@ The learning curves (Figure~\ref{fig:t8curve}) stay below the best plan even at 
     \label{fig:t8curve}
 \end{figure}
 
+\newpage
 \section*{\textbf{Task 9}}
 Every setting was run 5 times (seeds 0 to 4) with $\alpha = 0.1$. Unless said otherwise, $\varepsilon = 0.1$, $Q_0 = 50$ and 10,000 days. Table~\ref{tab:t9} gathers the results.
 
 \begin{table}[h!]
     \centering
+    \small
+    \setlength{\tabcolsep}{5pt}
     \begin{tabular}{@{}llcc@{}}
         \toprule
-        Factor & Setting & Learned route (kg) & Catch, last 1,000 days (kg) \\
+        Factor & Setting & \begin{tabular}{@{}c@{}}Learned\\route (kg)\end{tabular} & \begin{tabular}{@{}c@{}}Catch, last\\1,000 days (kg)\end{tabular} \\
         \midrule
-        Days ($Q_0 = 0$) & 1,000 / 5,000 / 20,000 & 28.2 / 39.5 / 43.2 & -- \\
-        Days ($Q_0 = 50$) & 1,000 / 5,000 / 8,000 / 20,000 & 5.7 / 3.2 / 47.8 / 47.8 & -- \\
+        Days ($Q_0 = 0$) & 1k / 5k / 20k & 28.2 / 39.5 / 43.2 & -- \\
+        Days ($Q_0 = 50$) & 1k / 5k / 8k / 20k & 5.7 / 3.2 / 47.8 / 47.8 & -- \\
         \midrule
         Exploration ($Q_0 = 50$) & $\varepsilon = 0.01$ & 47.3 & 45.2 \\
          & $\varepsilon = 0.1$ & 47.2 & 34.9 \\
@@ -164,7 +184,7 @@ Every setting was run 5 times (seeds 0 to 4) with $\alpha = 0.1$. Unless said ot
         Exploration ($Q_0 = 0$) & $\varepsilon = 0.01 / 0.1 / 0.3$ & 24.0 / 40.3 / 45.6 & -- \\
         \midrule
         Initial value & $Q_0 = 0 / 25 / 50 / 100$ & 40.3 / 43.4 / 47.2 / 19.3 & -- \\
-         & $Q_0 = 100$, 30,000 days & 47.8 & -- \\
+         & $Q_0 = 100$, 30k days & 47.8 & -- \\
         \midrule
         Towing cost & 0 (best 62.8) & 60.0 & 48.0 \\
          & 10 (best 33.0) & 27.1 & 18.4 \\
@@ -177,12 +197,6 @@ Every setting was run 5 times (seeds 0 to 4) with $\alpha = 0.1$. Unless said ot
 
 \paragraph{Days of practice.} We evaluated the greedy route every 500 days (Figure~\ref{fig:t9days}). With $Q_0 = 0$ the agent improves fast, then gets stuck around 40 kg: it stopped visiting what looked bad early and never corrects it. With $Q_0 = 50$ the route is useless for about 7,000 days while the optimistic values wear down, then every run locks onto the best plan within 1,000 days. More days only help while the agent is still exploring something useful.
 
-\paragraph{Exploration.} With optimistic values, $\varepsilon$ barely changes the learned route, because optimism already does the exploring. It does change the catch while learning, since every random hour wastes time and can end the day far from home (45.2 kg with $\varepsilon = 0.01$, 17.3 kg with 0.3). Without optimism it is the opposite: $\varepsilon$ is the only source of exploration and 0.01 is far too little. A decreasing $\varepsilon$ gives the best of both.
-
-\paragraph{Initial values.} Low values settle early on nearby spots. $Q_0 = 50$, just above the best day (47.8 kg), works best. $Q_0 = 100$ is too optimistic: with $\alpha = 0.1$ it takes many visits to bring each value down, so after 10,000 days the agent is still chasing untried actions. It needs about 30,000 days.
-
-\paragraph{Changing the towing cost.} Without towing, every run fishes spot 4 in the morning instead of spot 2 (Figure~\ref{fig:t9tow}): the two options differ by only 1.2 kg, less than the noise in the Q values. With a cost of 10, one run finds the best plan, three go fully home (30.9 kg, close to 33.0), and one is still on a poor route after 10,000 days. With 15, every run is home at night, but some just fish spot 4 all day (30.4 kg): near the harbor is almost as good and much safer. A higher cost also makes exploring expensive, and the catch while learning drops from 48 to about 18 kg.
-
 \begin{figure}[h!]
     \centering
     \includegraphics[width=0.7\linewidth]{t9_days.png}
@@ -190,11 +204,115 @@ Every setting was run 5 times (seeds 0 to 4) with $\alpha = 0.1$. Unless said ot
     \label{fig:t9days}
 \end{figure}
 
+\newpage
+\paragraph{Exploration.}  $\varepsilon$ barely changes the learned route, because optimism already does the exploring. It does change the catch while learning, since every random hour wastes time and can end the day far from home. Without optimism it is the opposite: $\varepsilon$ is the only source of exploration and 0.01 is far too little. A decreasing $\varepsilon$ gives the best of both.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.85\textwidth]{t9_eps.png}
+    \caption{Q-learning learning curves for different exploration rates ($\varepsilon = 0.01$, $0.1$, $0.3$, and decaying $\varepsilon = 0.3 / (1 + \text{day}/1000)$) with $Q_0 = 50$ over 10,000 days (average of 5 runs, 200-day moving average).}
+    \label{fig:t9_exploration}
+\end{figure}
+
+\newpage
+\paragraph{Initial values.} Low values settle early on nearby spots. $Q_0 = 50$, just above the best day, works best. $Q_0 = 100$ is too optimistic: with $\alpha = 0.1$ it takes many visits to bring each value down, so after 10,000 days the agent is still chasing untried actions. It needs about 30,000 days.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.7\linewidth]{t9_ivalues.png}
+    \caption{Expected catch of the learned route as a function of the initial values}
+    \label{fig:t9days}
+\end{figure}
+
+
+\paragraph{Changing the towing cost.} Without towing, every run fishes spot 4 in the morning instead of spot 2 (Figure~\ref{fig:t9tow}): the two options differ by only 1.2 kg, less than the noise in the Q values. With a cost of 10, one run finds the best plan, three go fully home (30.9 kg, close to 33.0), and one is still on a poor route after 10,000 days. With 15, every run is home at night, but some just fish spot 4 all day (30.4 kg). A higher cost also makes exploring expensive, and the catch while learning drops from 48 to about 18 kg.
+
 \begin{figure}[h!]
     \centering
     \includegraphics[width=\linewidth]{t9_tow.png}
     \caption{Most common learned route for towing costs of 0, 10 and 15 kg per cell.}
     \label{fig:t9tow}
 \end{figure}
+
+\section*{\textbf{Task 10}}
+
+Both algorithms learn action values $Q(s, a)$ from experience, differing only in their update target (Sutton \& Barto, Section~6.4 and Example~6.6):
+
+\textbf{SARSA (on-policy):}
+    \[
+    Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \Big[ R_{t+1} + Q(S_{t+1}, A_{t+1}) - Q(S_t, A_t) \Big].
+    \]
+    Updates using the next action $A_{t+1}$ actually chosen by the $\varepsilon$-greedy behavior policy, so the cost of future exploratory mistakes is built into its $Q$-values.
+    
+\textbf{Q-learning (off-policy):}
+    \[
+    Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \Big[ R_{t+1} + \max_{a} Q(S_{t+1}, a) - Q(S_t, A_t) \Big].
+    \]
+    Updates using the greedy maximum in $S_{t+1}$ regardless of the exploratory action actually taken, estimating $q_*$ as if the agent will act greedily from the next step onward.
+
+On our stormy bay, the harbor is at $(4, 4)$ and both spots are 4 cells away: \textbf{Spot~0} at $(3, 1)$ yields $8.8\text{ kg/h}$ ($50.4\text{ kg}$ optimal net catch) but is bordered on three sides by rocks at $(2, 1)$, $(3, 0)$, and $(4, 1)$ (hitting a rock ends the day with $-50\text{ kg}$), whereas \textbf{Spot~1} at $(0, 4)$ yields $6.0\text{ kg/h}$ ($28.0\text{ kg}$ net catch) with no rocks nearby.
+
+\textbf{Q-learning will learn to go to Spot~0:} Because its $\max_a$ target assumes greedy play after every step, it ignores the risk of exploratory moves hitting the surrounding rocks and converges to the highest-paying route.
+\textbf{SARSA will learn to go to Spot~1:} While exploring at rate $\varepsilon$, 3 of the 5 actions at Spot~0 hit a rock, giving a $\frac{3}{5}\varepsilon$ chance per hour of a $-50\text{ kg}$ wreck. Because SARSA's update reflects the actual $\varepsilon$-greedy next action, these wrecks drive down its values around Spot~0, pushing it to the lower-paying but safe Spot~1.
+
+\section*{\textbf{Task 11}}
+Afther implementing and training both Q-learning and SARSA on stormy bay for $20{,}000$ days over $30$ runs, with $\alpha = 0.1$, fixed $\varepsilon = 0.1$, $Q_0 = 50\text{ kg}$, and $\gamma = 1$.
+
+As shown in Figure~\ref{fig:t11_routes}, Q-learning learns Spot~0 at $(3, 1)$ in $30/30$ runs, finding the exact optimal greedy route ($50.4\text{ kg}$: 8~hours at $8.8\text{ kg/h}$ minus $20\text{ kg}$ towing). SARSA learns Spot~1 at $(0, 4)$ in $30/30$ runs, averaging $27.3\text{ kg}$ greedily (range $26.0$--$28.0\text{ kg}$, $28.0\text{ kg}$ on seed~0).
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\linewidth]{t11_greedyroutes.png}
+    \caption{Greedy routes learned stormy bay (seed~0) with fixed $\varepsilon = 0.1$}
+    \label{fig:t11_routes}
+\end{figure}
+
+Aditionally, as shown in Figure~\ref{fig:t11_curves}, SARSA brings back more fish, averaging $19.4 \pm 0.5\text{ kg/day}$ versus $17.9 \pm 0.7\text{ kg/day}$ for Q-learning, and winning in $29/30$ runs.
+
+Because Q-learning is off-policy, its $\max_a Q(S_{t+1}, a)$ target assumes greedy play after every step and ignores the $6\%$ hourly chance ($\frac{3}{5}\varepsilon$) of hitting one of the three rocks around Spot~0; it therefore converges to Spot~0 (Figure~\ref{fig:t11_routes}), rises earlier around day~$4{,}500$, but suffers repeated $-50\text{ kg}$ exploratory wrecks that hold its online catch down at $17.9\text{ kg/day}$ (Figure~\ref{fig:t11_curves}).
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{t11_curves.png}
+    \caption{Learning curves on Team~19's stormy bay with fixed $\varepsilon = 0.1$ (average of $30$ runs, $200$-day moving average) compared against the $50.4\text{ kg}$ optimal plan.}
+    \label{fig:t11_curves}
+\end{figure}
+
+\section*{\textbf{Task 12}}
+Repeating the Task~11 but using a decaying exploration rate $\varepsilon = 0.1 / (1 + \text{day} / 1000)$, which drops to $\varepsilon \approx 0.005$ by the end of training.
+
+\begin{itemize}
+    \item Both methods now learn Spot~0. Q-learning finds the exact $50.4\text{ kg}$ optimal route in $30/30$ runs. SARSA switches from Spot~1 ($0/30$ at Spot~0 in Task~11) to Spot~0 in $29/30$ runs, with a mean greedy catch of $47.0\text{ kg}$.
+    \item Both agents catch far more fish while learning than with fixed $\varepsilon = 0.1$: Q-learning rises from $17.9$ to $48.0 \pm 0.3\text{ kg/day}$, and SARSA rises from $19.4$ to $46.5 \pm 5.1\text{ kg/day}$ (Figure~\ref{fig:t12_curves}).
+\end{itemize}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{t12_curves.png}
+    \caption{Learning curves on Team~19's stormy bay with decaying $\varepsilon = 0.1 / (1 + \text{day} / 1000)$ (average of $30$ runs, $200$-day moving average) compared against the $50.4\text{ kg}$ optimal plan.}
+    \label{fig:t12_curves}
+\end{figure}
+
+As $\varepsilon$ decays to $0.005$, the hourly probability of a random move hitting one of the three rocks at Spot~0 falls from $6.0\%$ to $0.3\%$. Because exploratory wrecks become rare, SARSA's on-policy values around Spot~0 are no longer dragged below Spot~1, so SARSA shifts to the optimal Spot~0 route. Meanwhile, both learning curves climb close to the $50.4\text{ kg}$ best plan (Figure~\ref{fig:t12_curves}), reversing the Task~11 ranking in average catch: Q-learning's mean curve stays above SARSA's from around day~$4{,}500$ onward and is much more consistent ($50.4\text{ kg}$ in all $30$ runs). Although SARSA still edges out Q-learning in $21/30$ individual runs over the last $2{,}000$ days, its lower mean and wide standard deviation ($\pm 5.1\text{ kg}$) reflect the few runs that fail to converge cleanly as exploration decays.
+
+\section*{\textbf{Contributions}}
+\noindent The whole team actively participated in the intellectual work of this project. The three of us encoded the part 2 from the notebook.
+\begin{itemize}
+  \item \textbf{Axel}: planned the general report structure and implemented the SARSA agent.
+  \item \textbf{Emilio}: implemented the Q-learning agent and coded most of the part 4 from the notebook.
+  \item \textbf{Carlos}: encoded most of the part 3 from the notebook.
+\end{itemize}
+
+
+\section*{\textbf{Use of AI assistants}}
+The initial concepts, code, and drafts for this project were developed independently by the
+team. Subsequently, AI assistants (Claude and Gemini) were used to edit the text for clarity,
+troubleshoot errors, and optimize the code for the agent implementations and epsilon evalua
+tion. AI assistance was used to design the experimental structure of Task 9 in the notebook and to help structure the theoretical arguments explaining how SARSA and Q-learning interact and diverge in the stormy bay environment (Tasks 11 and 12).
+
+\begin{thebibliography}{9}
+\bibitem{sutton} R.~S. Sutton and A.~G. Barto,
+  \emph{Reinforcement Learning: An Introduction}, 2nd ed., MIT Press, 2018.
+\end{thebibliography}
 
 \end{document}
